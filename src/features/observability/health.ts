@@ -40,7 +40,7 @@ export function checkLiveness(): LivenessCheckResult {
  * Helper to race an async operation against a bounded timeout.
  */
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, timeoutMsg: string): Promise<T> {
-  let timer: NodeJS.Timeout;
+  let timer: ReturnType<typeof setTimeout>;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(timeoutMsg)), timeoutMs);
   });

@@ -258,6 +258,155 @@ AgroMarket exposes a dedicated, versioned REST API under `/api/v1/` to power the
 
 ---
 
+### 3.6 Public Marketplace Produce Listings
+* **Path:** `GET /api/v1/marketplace/listings`
+* **Authentication:** Public / Optional
+* **Rate Limit:** 60 requests/min per IP
+* **Purpose:** Paginated retrieval and structured filtering of active produce listings for the mobile marketplace directory.
+
+#### Query Parameters
+| Parameter | Type | Default | Validation & Description |
+| :--- | :--- | :--- | :--- |
+| `page` | Integer | `1` | Page number (min: 1) |
+| `limit` | Integer | `12` | Items per page (min: 1, max: 50) |
+| `search` | String | None | Case-insensitive search on title and product name. Max 100 chars. Special PostgREST syntax characters are safely stripped. |
+| `category` | String | None | Product category slug (e.g. `grains-cereals`, `tubers-roots`). Max 100 chars. |
+| `state` | String | None | Nigerian state (must match canonical Nigerian state list or `all`). |
+| `lga` | String | None | Local Government Area. Max 100 chars. |
+| `minPrice` | Number | None | Minimum unit price (non-negative, <= 100,000,000). |
+| `maxPrice` | Number | None | Maximum unit price (positive, <= 100,000,000). Must be >= minPrice. |
+| `sort` | String | `newest` | Allowed sort orders: `newest`, `oldest`, `price_asc`, `price_desc`. |
+
+#### Security & Privacy Rules:
+- **Status Filter:** Only returns listings with `status = 'ACTIVE'`. Draft, paused, or archived listings are excluded.
+- **Privacy Masking:** Strictly returns safe public seller data via `public.marketplace_seller_profiles` view (`id`, `fullName`, `isVerified`). Seller email, phone number, BVN, NIN, and home addresses are never exposed.
+- **Injection Safety:** All search terms and filter keys are parameterized.
+
+#### Response Example (HTTP 200 OK)
+```json
+{
+  "success": true,
+  "data": {
+    "listings": [
+      {
+        "id": "c1d2e3f4-5a6b-7c8d-9e0f-1a2b3c4d5e6f",
+        "title": "Fresh White Garri (50kg Bag)",
+        "description": "Crisp, sand-free processed white garri from Ijebu.",
+        "pricePerUnit": 42000,
+        "currency": "NGN",
+        "unit": "bag",
+        "minimumOrderQuantity": 2,
+        "state": "Ogun",
+        "lga": "Ijebu Ode",
+        "status": "ACTIVE",
+        "isVerified": true,
+        "createdAt": "2026-10-15T08:30:00Z",
+        "updatedAt": "2026-10-15T08:30:00Z",
+        "imageUrl": "https://.../garri.jpg",
+        "product": {
+          "id": "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e",
+          "name": "White Garri",
+          "slug": "white-garri"
+        },
+        "category": {
+          "id": "a1b2c3d4-e5f6-7890-abcd-ef0123456789",
+          "name": "Tubers & Roots"
+        },
+        "inventory": {
+          "quantityAvailable": 120,
+          "quantityOnHand": 150,
+          "inStock": true
+        },
+        "seller": {
+          "id": "e4b5c7a1-8d2e-4f3a-9c6b-1a2b3c4d5e6f",
+          "fullName": "Alaba Johnson",
+          "isVerified": true
+        },
+        "farm": {
+          "name": "Johnson Integrated Farms"
+        }
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 12,
+      "totalCount": 1,
+      "totalPages": 1,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
+  }
+}
+```
+
+---
+
+### 3.7 Public Marketplace Listing Details
+* **Path:** `GET /api/v1/marketplace/listings/:id`
+* **Authentication:** Public / Optional
+* **Rate Limit:** 120 requests/min per IP
+* **Purpose:** Retrieve full public details, imagery, location, stock, and verified seller info for an individual listing.
+
+#### URL Parameters
+* `id` (required, UUID): The unique identifier of the listing. Must be a valid RFC 4122 UUID.
+
+#### Validation & Security Rules:
+- **UUID Format:** Invalid UUID formats return HTTP 422 `VALIDATION_ERROR`.
+- **Public Availability:** If the listing does not exist or has `status != 'ACTIVE'`, returns HTTP 404 `NOT_FOUND`.
+- **Zero Privacy Leakage:** Seller email and phone numbers are excluded from public detail responses.
+- **Accurate Verification:** `isVerified` reflects actual verified status in the database; unverified listings/sellers are returned with `isVerified: false`.
+
+#### Response Example (HTTP 200 OK)
+```json
+{
+  "success": true,
+  "data": {
+    "listing": {
+      "id": "c1d2e3f4-5a6b-7c8d-9e0f-1a2b3c4d5e6f",
+      "title": "Fresh White Garri (50kg Bag)",
+      "description": "Crisp, sand-free processed white garri from Ijebu.",
+      "pricePerUnit": 42000,
+      "currency": "NGN",
+      "unit": "bag",
+      "minimumOrderQuantity": 2,
+      "state": "Ogun",
+      "lga": "Ijebu Ode",
+      "pickupAddress": "Depot 4, Along Sagamu-Benin Expressway",
+      "status": "ACTIVE",
+      "isVerified": true,
+      "createdAt": "2026-10-15T08:30:00Z",
+      "updatedAt": "2026-10-15T08:30:00Z",
+      "imageUrl": "https://.../garri.jpg",
+      "images": ["https://.../garri.jpg"],
+      "product": {
+        "id": "b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e",
+        "name": "White Garri",
+        "slug": "white-garri"
+      },
+      "category": {
+        "id": "a1b2c3d4-e5f6-7890-abcd-ef0123456789",
+        "name": "Tubers & Roots"
+      },
+      "inventory": {
+        "quantityAvailable": 120,
+        "quantityOnHand": 150,
+        "inStock": true
+      },
+      "seller": {
+        "id": "e4b5c7a1-8d2e-4f3a-9c6b-1a2b3c4d5e6f",
+        "fullName": "Alaba Johnson",
+        "isVerified": true
+      },
+      "farm": {
+        "name": "Johnson Integrated Farms"
+      }
+    }
+  }
+}
+```
+
+---
+
 ## 4. Error Response Format
 
 All `/api/v1/*` endpoints return standard JSON error structures with appropriate HTTP status codes:

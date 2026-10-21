@@ -29,10 +29,11 @@ export interface MarketplaceFilterParams {
   search?: string;
   category?: string;
   state?: string;
+  lga?: string;
   minPrice?: number;
   maxPrice?: number;
   availableOnly?: boolean;
-  sortBy?: "newest" | "price_asc" | "price_desc";
+  sortBy?: "newest" | "oldest" | "price_asc" | "price_desc";
   page?: number;
   limit?: number;
 }

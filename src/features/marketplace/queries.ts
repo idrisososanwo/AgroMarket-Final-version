@@ -131,9 +131,11 @@ function mapListingRow(
  * Enforces server-side filtering, sorting, and pagination against PostgreSQL.
  */
 export async function getMarketplaceListings(
-  filters: MarketplaceFilterParams = {}
+  filters: MarketplaceFilterParams = {},
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  client?: any
 ): Promise<PaginatedMarketplaceResult> {
-  const supabase = await createClient();
+  const supabase = client || (await createClient());
 
   const page = Math.max(1, filters.page || 1);
   const limit = Math.min(50, Math.max(1, filters.limit || 12));
@@ -196,8 +198,13 @@ export async function getMarketplaceListings(
     query = query.eq("state", filters.state);
   }
 
+  // Filter by LGA
+  if (filters.lga && filters.lga !== "all" && filters.lga.trim().length > 0) {
+    query = query.eq("lga", filters.lga.trim());
+  }
+
   // Filter by price range
-  if (filters.minPrice !== undefined && filters.minPrice > 0) {
+  if (filters.minPrice !== undefined && filters.minPrice >= 0) {
     query = query.gte("price_per_unit", filters.minPrice);
   }
   if (filters.maxPrice !== undefined && filters.maxPrice > 0) {
@@ -217,6 +224,9 @@ export async function getMarketplaceListings(
       break;
     case "price_desc":
       query = query.order("price_per_unit", { ascending: false });
+      break;
+    case "oldest":
+      query = query.order("created_at", { ascending: true });
       break;
     case "newest":
     default:
@@ -285,9 +295,13 @@ export async function getMarketplaceListings(
  */
 export async function getMarketplaceListingById(
   listingId: string,
-  options?: { requireActive?: boolean }
+  options?: {
+    requireActive?: boolean;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    client?: any;
+  }
 ): Promise<MarketplaceListing | null> {
-  const supabase = await createClient();
+  const supabase = options?.client || (await createClient());
 
   let query = supabase
     .from("listings")
@@ -340,7 +354,12 @@ export async function getMarketplaceListingById(
 
   const { data, error } = await query.maybeSingle();
 
-  if (error || !data) {
+  if (error) {
+    console.error("Database error fetching marketplace listing by ID:", error);
+    throw new Error(error.message);
+  }
+
+  if (!data) {
     return null;
   }
 

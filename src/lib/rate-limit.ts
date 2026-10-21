@@ -20,8 +20,9 @@ if (typeof setInterval !== "undefined") {
       }
     }
   }, 300000);
-  if (interval.unref) {
-    interval.unref();
+    const maybeUnref = interval as unknown as { unref?: () => void };
+  if (typeof maybeUnref?.unref === "function") {
+    maybeUnref.unref();
   }
 }
 
